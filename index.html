@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Générateur & Testeur Proxy M3U8</title>
+  <!-- Hls.js pour lire les flux .m3u8 dans Chrome, Firefox, Edge, Android, etc. -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --card-2: #1a243d;
+      --border: #2a3758;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--text);
+      font-weight: 400;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button.secondary:hover {
+      background: #233052;
+    }
+
+    button.test-btn {
+      background: #22c55e;
+      color: #052e16;
+    }
+
+    button.test-btn:hover {
+      background: #16a34a;
+    }
+
+    button.danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    button.danger:hover {
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .preview-box {
+      margin-top: 10px;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      word-break: break-all;
+      min-height: 40px;
+    }
+
+    /* Lecteur vidéo */
+    .player-wrap {
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      background: #000;
+    }
+
+    .player-status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Diagnostic / Test */
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .diag-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .diag-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .diag-val {
+      font-size: 0.92rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .ok { color: var(--success); }
+    .warn { color: var(--warning); }
+    .err { color: var(--danger); }
+
+    .diag-log {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      max-height: 200px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--card-2);
+      color: var(--muted);
+    }
+
+    .badge.ok { background: rgba(34, 197, 94, 0.16); color: var(--success); }
+    .badge.err { background: rgba(239, 68, 68, 0.16); color: var(--danger); }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: var(--warning); }
+
+    /* Liste */
+    .item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .item-name {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .item-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+      color: var(--muted);
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 16px 0;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--success);
+      color: #052e16;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Générateur &amp; Testeur Proxy M3U8</h1>
+      <p>Configure ton proxy, génère ta liste, visualise le flux en direct et teste toutes ses capacités.</p>
+    </header>
+
+    <!-- Proxy par défaut -->
+    <div class="card">
+      <label for="proxyInput">Adresse du proxy par défaut</label>
+      <div class="row" style="margin-top: 0;">
+        <input
+          type="url"
+          id="proxyInput"
+          placeholder="https://tv-proxy-1.onrender.com"
+          style="flex: 1; min-width: 220px;"
+        />
+        <button id="saveProxyBtn" class="secondary">Enregistrer</button>
+      </div>
+      <div class="row">
+        <label class="checkbox-label">
+          <input type="checkbox" id="encodeToggle" checked />
+          Encoder l'URL du flux (recommandé si le lien contient ? ou =)
+        </label>
+      </div>
+    </div>
+
+    <!-- Ajout de flux -->
+    <div class="card">
+      <label for="nameInput">Nom de la chaîne (optionnel)</label>
+      <input type="text" id="nameInput" placeholder="Ex : RMC Sport 1 FR" style="margin-bottom: 10px;" />
+
+      <label for="streamInput">Lien du flux source (http:// ou https://)</label>
+      <textarea
+        id="streamInput"
+        rows="2"
+        placeholder="https://cdn.hdm1.net/RMCSPORT1FR/index.m3u8?token=..."
+      ></textarea>
+
+      <div class="preview-box" id="previewBox">Le lien proxifié s'affichera ici automatiquement...</div>
+
+      <div class="row">
+        <button id="addBtn">Ajouter à la liste</button>
+        <button id="playPreviewBtn" class="secondary">Lire ici</button>
+        <button id="testPreviewBtn" class="test-btn">Tester le flux</button>
+        <button id="copyPreviewBtn" class="secondary">Copier</button>
+        <button id="clearInputBtn" class="secondary">Effacer</button>
+      </div>
+    </div>
+
+    <!-- Visualisation en direct -->
+    <div class="card">
+      <div class="card-title">
+        <span>Visualisation en direct</span>
+        <span id="playerBadge" class="badge">En attente</span>
+      </div>
+      <div class="player-wrap">
+        <video id="videoPlayer" controls playsinline></video>
+      </div>
+      <div class="player-status">
+        <span id="playerInfo">Aucun flux en cours de lecture.</span>
+        <span id="playerMeta"></span>
+      </div>
+      <div class="row">
+        <button id="stopVideoBtn" class="secondary">Arrêter</button>
+        <button id="muteVideoBtn" class="secondary">Son / Muet</button>
+      </div>
+    </div>
+
+    <!-- Rapport de test complet -->
+    <div class="card">
+      <div class="card-title">
+        <span>Diagnostic &amp; Capacités du flux</span>
+        <span id="diagBadge" class="badge">Prêt</span>
+      </div>
+      <div class="diag-grid">
+        <div class="diag-item">
+          <div class="diag-label">Statut HTTP</div>
+          <div class="diag-val" id="dHttp">—</div>
+        </div>
+        <div class="diag-item">
+          <div class="diag-label">Latence</div>
+          <div class="diag-val" id="dLatency">—</div>
+        </div>
+        <div class="diag-item">
+          <div class="diag-label">Format / Type</div>
+          <div class="diag-val" id="dType">—</div>
+        </div>
+        <div class="diag-item">
+          <div class="diag-label">CORS (Navigateur)</div>
+          <div class="diag-val" id="dCors">—</div>
+        </div>
+        <div class="diag-item">
+          <div class="diag-label">Segments / Qualités</div>
+          <div class="diag-val" id="dDetails">—</div>
+        </div>
+        <div class="diag-item">
+          <div class="diag-label">Codecs / Résolution</div>
+          <div class="diag-val" id="dCodec">—</div>
+        </div>
+      </div>
+      <div class="diag-log" id="diagLog">Clique sur « Tester le flux » pour lancer l'analyse complète (réponse HTTP, latence, CORS, contenu M3U8, qualités, segments et test du premier segment vidéo).</div>
+    </div>
+
+    <!-- Liste générée -->
+    <div class="card">
+      <div class="card-title">
+        <span>Ma liste (<span id="count">0</span>)</span>
+        <div class="row" style="margin-top: 0;">
+          <button id="exportM3uBtn" class="secondary">Télécharger .m3u</button>
+          <button id="copyAllBtn" class="secondary">Tout copier</button>
+          <button id="clearAllBtn" class="danger">Vider</button>
+        </div>
+      </div>
+      <div id="listContainer">
+        <div class="empty">Aucun flux dans la liste pour le moment.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copié !</div>
+
+  <script>
+    const DEFAULT_PROXY = "https://tv-proxy-1.onrender.com";
+    const STORAGE_PROXY = "and_proxy_default_url";
+    const STORAGE_LIST = "and_proxy_stream_list";
+
+    const proxyInput = document.getElementById("proxyInput");
+    const encodeToggle = document.getElementById("encodeToggle");
+    const nameInput = document.getElementById("nameInput");
+    const streamInput = document.getElementById("streamInput");
+    const previewBox = document.getElementById("previewBox");
+    const listContainer = document.getElementById("listContainer");
+    const countEl = document.getElementById("count");
+    const toast = document.getElementById("toast");
+
+    const video = document.getElementById("videoPlayer");
+    const playerBadge = document.getElementById("playerBadge");
+    const playerInfo = document.getElementById("playerInfo");
+    const playerMeta = document.getElementById("playerMeta");
+
+    const diagBadge = document.getElementById("diagBadge");
+    const diagLog = document.getElementById("diagLog");
+    const dHttp = document.getElementById("dHttp");
+    const dLatency = document.getElementById("dLatency");
+    const dType = document.getElementById("dType");
+    const dCors = document.getElementById("dCors");
+    const dDetails = document.getElementById("dDetails");
+    const dCodec = document.getElementById("dCodec");
+
+    let hlsInstance = null;
+    let items = JSON.parse(localStorage.getItem(STORAGE_LIST) || "[]");
+    proxyInput.value = localStorage.getItem(STORAGE_PROXY) || DEFAULT_PROXY;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function normalizeProxy(url) {
+      return url.trim().replace(/\/+$/, "").replace(/\/proxy\?url=$/i, "");
+    }
+
+    function buildProxyUrl(streamUrl) {
+      const base = normalizeProxy(proxyInput.value);
+      const stream = streamUrl.trim();
+      if (!base || !stream) return "";
+      const target = encodeToggle.checked ? encodeURIComponent(stream) : stream;
+      return `${base}/proxy?url=${target}`;
+    }
+
+    function getFirstInputUrl() {
+      const raw = streamInput.value.trim();
+      if (!raw) return "";
+      return raw.split("\n").map(l => l.trim()).find(Boolean) || "";
+    }
+
+    function updatePreview() {
+      const firstLine = getFirstInputUrl();
+      if (!firstLine) {
+        previewBox.textContent = "Le lien proxifié s'affichera ici automatiquement...";
+        return;
+      }
+      previewBox.textContent = buildProxyUrl(firstLine);
+    }
+
+    function setBadge(el, text, cls) {
+      el.textContent = text;
+      el.className = "badge" + (cls ? " " + cls : "");
+    }
+
+    function stopVideo() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      setBadge(playerBadge, "Arrêté", "");
+      playerInfo.textContent = "Lecture arrêtée.";
+      playerMeta.textContent = "";
+    }
+
+    function playStream(url, label) {
+      if (!url) {
+        showToast("Aucun lien à lire.");
+        return;
+      }
+      stopVideo();
+      setBadge(playerBadge, "Chargement...", "warn");
+      playerInfo.textContent = "Tentative de lecture : " + (label || url);
+      playerMeta.textContent = "";
+
+      if (window.Hls && Hls.isSupported()) {
+        hlsInstance = new Hls({
+          enableWorker: true,
+          lowLatencyMode: true
+        });
+        hlsInstance.loadSource(url);
+        hlsInstance.attachMedia(video);
+
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+          setBadge(playerBadge, "En ligne", "ok");
+          const levels = data.levels ? data.levels.length : 0;
+          playerMeta.textContent = levels > 0 ? `${levels} qualité(s) détectée(s)` : "Flux HLS prêt";
+          video.play().catch(() => {
+            playerInfo.textContent = "Flux prêt. Appuie sur Play pour démarrer.";
+          });
+        });
+
+        hlsInstance.on(Hls.Events.LEVEL_SWITCHED, (_, data) => {
+          const lvl = hlsInstance.levels[data.level];
+          if (lvl) {
+            const res = lvl.height ? `${lvl.width}x${lvl.height}` : "";
+            const br = lvl.bitrate ? `${Math.round(lvl.bitrate / 1000)} kbps` : "";
+            playerMeta.textContent = [res, br].filter(Boolean).join(" • ");
+          }
+        });
+
+        hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            setBadge(playerBadge, "Erreur lecture", "err");
+            playerInfo.textContent = `Erreur HLS (${data.type}) : ${data.details}`;
+          }
+        });
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        // Safari / iOS natif
+        video.src = url;
+        video.addEventListener("loadedmetadata", () => {
+          setBadge(playerBadge, "En ligne (Natif)", "ok");
+          playerMeta.textContent = video.videoWidth ? `${video.videoWidth}x${video.videoHeight}` : "";
+          video.play().catch(() => {
+            playerInfo.textContent = "Flux prêt. Appuie sur Play.";
+          });
+        }, { once: true });
+        video.addEventListener("error", () => {
+          setBadge(playerBadge, "Erreur lecture", "err");
+          playerInfo.textContent = "Le navigateur n'a pas pu lire ce flux.";
+        }, { once: true });
+      } else {
+        setBadge(playerBadge, "Non supporté", "err");
+        playerInfo.textContent = "Ce navigateur ne supporte pas la lecture HLS (.m3u8).";
+      }
+    }
+
+    async function testStream(proxiedUrl, label) {
+      if (!proxiedUrl) {
+        showToast("Ajoute un flux avant de tester.");
+        return;
+      }
+
+      setBadge(diagBadge, "Test en cours...", "warn");
+      dHttp.textContent = "..."; dHttp.className = "diag-val";
+      dLatency.textContent = "..."; dLatency.className = "diag-val";
+      dType.textContent = "..."; dType.className = "diag-val";
+      dCors.textContent = "..."; dCors.className = "diag-val";
+      dDetails.textContent = "..."; dDetails.className = "diag-val";
+      dCodec.textContent = "..."; dCodec.className = "diag-val";
+
+      const logs = [];
+      const addLog = (msg) => {
+        logs.push(msg);
+        diagLog.textContent = logs.join("\n");
+      };
+
+      addLog(`Test de : ${label || "Flux"}`);
+      addLog(`URL : ${proxiedUrl}`);
+
+      const start = performance.now();
+      try {
+        const res = await fetch(proxiedUrl, { method: "GET" });
+        const latency = Math.round(performance.now() - start);
+
+        dLatency.textContent = `${latency} ms`;
+        dLatency.className = "diag-val " + (latency < 1500 ? "ok" : latency < 4000 ? "warn" : "err");
+
+        dHttp.textContent = `${res.status} ${res.statusText || ""}`.trim();
+        dHttp.className = "diag-val " + (res.ok ? "ok" : "err");
+
+        const acao = res.headers.get("access-control-allow-origin");
+        dCors.textContent = acao ? `Autorisé (${acao})` : "Autorisé (fetch OK)";
+        dCors.className = "diag-val ok";
+
+        const ctype = res.headers.get("content-type") || "Inconnu";
+        addLog(`HTTP ${res.status} • Latence ${latency} ms • Content-Type: ${ctype}`);
+
+        const text = await res.text();
+        if (!res.ok) {
+          setBadge(diagBadge, "Échec HTTP", "err");
+          dType.textContent = ctype;
+          dDetails.textContent = "Réponse en erreur";
+          dCodec.textContent = "—";
+          addLog(`Aperçu de la réponse :\n${text.slice(0, 400)}`);
+          return;
+        }
+
+        const isM3u = text.trim().startsWith("#EXTM3U");
+        if (!isM3u) {
+          setBadge(diagBadge, "Non-M3U8", "warn");
+          dType.textContent = "Texte / HTML / Autre";
+          dType.className = "diag-val warn";
+          dDetails.textContent = `${text.length} caractères reçus`;
+          dCodec.textContent = "—";
+          addLog("Le proxy répond, mais le contenu ne commence pas par #EXTM3U.");
+          addLog(`Extrait :\n${text.slice(0, 400)}`);
+          return;
+        }
+
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const variants = lines.filter(l => l.startsWith("#EXT-X-STREAM-INF"));
+        const segments = lines.filter(l => l.startsWith("#EXTINF"));
+
+        const resMatches = [...text.matchAll(/RESOLUTION=(\d+x\d+)/g)].map(m => m[1]);
+        const codecMatch = text.match(/CODECS="([^"]+)"/);
+
+        if (variants.length > 0) {
+          dType.textContent = "Master Playlist HLS";
+          dType.className = "diag-val ok";
+          dDetails.textContent = `${variants.length} qualité(s) vidéo`;
+          dDetails.className = "diag-val ok";
+        } else {
+          dType.textContent = "Media Playlist HLS";
+          dType.className = "diag-val ok";
+          dDetails.textContent = `${segments.length} segment(s) détecté(s)`;
+          dDetails.className = "diag-val ok";
+        }
+
+        const codecInfo = [];
+        if (resMatches.length > 0) codecInfo.push(resMatches.slice(0, 3).join(", "));
+        if (codecMatch) codecInfo.push(codecMatch[1]);
+        dCodec.textContent = codecInfo.length ? codecInfo.join(" | ") : "Non précisé dans le M3U8";
+
+        addLog("Playlist #EXTM3U valide !");
+        if (variants.length > 0) addLog(`Variantes trouvées : ${variants.length}`);
+        if (segments.length > 0) addLog(`Segments (#EXTINF) : ${segments.length}`);
+
+        // Tester la première ligne URL (variante ou segment .ts)
+        const firstEntry = lines.find(l => !l.startsWith("#"));
+        if (firstEntry) {
+          addLog(`Première ressource dans la playlist : ${firstEntry}`);
+          if (firstEntry.startsWith("http://") || firstEntry.startsWith("https://")) {
+            addLog("Test de disponibilité de la première ressource...");
+            try {
+              const segRes = await fetch(firstEntry, { method: "GET", headers: { Range: "bytes=0-1024" } });
+              addLog(`Ressource directe -> HTTP ${segRes.status}`);
+            } catch {
+              addLog("Ressource directe bloquée (CORS ou lien mort). Il faudra peut-être aussi proxifier les segments .ts.");
+            }
+          } else {
+            addLog("Chemin relatif détecté dans le M3U8 : le proxy doit réécrire les URLs ou rediriger les segments.");
+          }
+        }
+
+        addLog("\n--- Aperçu M3U8 ---\n" + lines.slice(0, 12).join("\n"));
+        setBadge(diagBadge, "Flux valide", "ok");
+      } catch (err) {
+        const latency = Math.round(performance.now() - start);
+        dLatency.textContent = `${latency} ms`;
+        dHttp.textContent = "Inaccessible";
+        dHttp.className = "diag-val err";
+        dCors.textContent = "Bloqué / Erreur réseau";
+        dCors.className = "diag-val err";
+        dType.textContent = "—";
+        dDetails.textContent = "—";
+        dCodec.textContent = "—";
+        setBadge(diagBadge, "Erreur réseau / CORS", "err");
+        addLog(`Échec de la requête : ${err.message || err}`);
+        addLog("Causes possibles : serveur Render en veille (réessaye dans 30s), erreur CORS côté serveur, ou lien proxy invalide.");
+      }
+    }
+
+    function saveList() {
+      localStorage.setItem(STORAGE_LIST, JSON.stringify(items));
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function copyText(text, message) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(message || "Copié !");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(message || "Copié !");
+      }
+    }
+
+    function renderList() {
+      countEl.textContent = items.length;
+      if (items.length === 0) {
+        listContainer.innerHTML = '<div class="empty">Aucun flux dans la liste pour le moment.</div>';
+        return;
+      }
+
+      listContainer.innerHTML = "";
+      items.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "item";
+        const proxied = buildProxyUrl(item.url);
+
+        div.innerHTML = `
+          <div class="item-top">
+            <span class="item-name">${escapeHtml(item.name || "Flux " + (index + 1))}</span>
+            <button class="danger" data-del="${index}">Supprimer</button>
+          </div>
+          <div class="item-url">${escapeHtml(proxied)}</div>
+          <div class="item-actions">
+            <button class="secondary" data-play="${index}">Visualiser</button>
+            <button class="test-btn" data-test="${index}">Tester</button>
+            <button class="secondary" data-copy="${index}">Copier</button>
+          </div>
+        `;
+        listContainer.appendChild(div);
+      });
+
+      listContainer.querySelectorAll("[data-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          items.splice(Number(btn.dataset.del), 1);
+          saveList();
+          renderList();
+        });
+      });
+
+      listContainer.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.copy);
+          copyText(buildProxyUrl(items[i].url), "Lien proxifié copié !");
+        });
+      });
+
+      listContainer.querySelectorAll("[data-play]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.play);
+          playStream(buildProxyUrl(items[i].url), items[i].name);
+          video.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      });
+
+      listContainer.querySelectorAll("[data-test]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.test);
+          testStream(buildProxyUrl(items[i].url), items[i].name);
+          diagLog.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      });
+    }
+
+    document.getElementById("saveProxyBtn").addEventListener("click", () => {
+      const val = normalizeProxy(proxyInput.value);
+      if (!val) return;
+      proxyInput.value = val;
+      localStorage.setItem(STORAGE_PROXY, val);
+      updatePreview();
+      renderList();
+      showToast("Proxy par défaut enregistré !");
+    });
+
+    proxyInput.addEventListener("input", () => { updatePreview(); renderList(); });
+    encodeToggle.addEventListener("change", () => { updatePreview(); renderList(); });
+    streamInput.addEventListener("input", updatePreview);
+
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const raw = streamInput.value.trim();
+      if (!raw) return;
+      const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
+      const customName = nameInput.value.trim();
+
+      lines.forEach((line, idx) => {
+        const name = lines.length === 1 && customName
+          ? customName
+          : customName
+            ? `${customName} ${idx + 1}`
+            : `Flux ${items.length + 1}`;
+        items.unshift({ name, url: line });
+      });
+
+      saveList();
+      renderList();
+      nameInput.value = "";
+      streamInput.value = "";
+      updatePreview();
+      showToast("Ajouté à la liste !");
+    });
+
+    document.getElementById("playPreviewBtn").addEventListener("click", () => {
+      const url = getFirstInputUrl();
+      if (!url) return showToast("Colle un lien de flux d'abord.");
+      playStream(buildProxyUrl(url), nameInput.value.trim() || "Aperçu");
+    });
+
+    document.getElementById("testPreviewBtn").addEventListener("click", () => {
+      const url = getFirstInputUrl();
+      if (!url) return showToast("Colle un lien de flux d'abord.");
+      testStream(buildProxyUrl(url), nameInput.value.trim() || "Aperçu");
+    });
+
+    document.getElementById("copyPreviewBtn").addEventListener("click", () => {
+      const url = getFirstInputUrl();
+      if (!url) return;
+      copyText(buildProxyUrl(url), "Lien copié !");
+    });
+
+    document.getElementById("clearInputBtn").addEventListener("click", () => {
+      nameInput.value = "";
+      streamInput.value = "";
+      updatePreview();
+    });
+
+    document.getElementById("stopVideoBtn").addEventListener("click", stopVideo);
+    document.getElementById("muteVideoBtn").addEventListener("click", () => {
+      video.muted = !video.muted;
+      showToast(video.muted ? "Son coupé" : "Son activé");
+    });
+
+    document.getElementById("copyAllBtn").addEventListener("click", () => {
+      if (items.length === 0) return;
+      copyText(items.map(it => buildProxyUrl(it.url)).join("\n"), "Toute la liste copiée !");
+    });
+
+    document.getElementById("exportM3uBtn").addEventListener("click", () => {
+      if (items.length === 0) return;
+      let m3u = "#EXTM3U\n";
+      items.forEach(it => {
+        m3u += `#EXTINF:-1,${it.name}\n${buildProxyUrl(it.url)}\n`;
+      });
+      const blob = new Blob([m3u], { type: "audio/x-mpegurl;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "playlist-proxy.m3u";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("Playlist .m3u téléchargée !");
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (items.length === 0) return;
+      items = [];
+      saveList();
+      renderList();
+      showToast("Liste vidée !");
+    });
+
+    updatePreview();
+    renderList();
+  </script>
+</body>
+</html>
